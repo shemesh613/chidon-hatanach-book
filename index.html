@@ -542,7 +542,7 @@
   <button id="prev" type="button">הקודם</button>
   <span id="counter"></span>
   <button id="next" type="button">הבא</button>
-  <button id="export" type="button">הורדת הערות</button><button id="fullpage" type="button" aria-pressed="false">עמוד מלא</button>
+  <button id="export" type="button">הורדת הערות</button><button id="um-list" type="button" hidden>סימונים (0)</button><button id="fullpage" type="button" aria-pressed="false">עמוד מלא</button>
   <div id="progress"><i></i></div>
 </div>
 <div class="reading-layout"><main class="stage"><article class="sheet cover" data-key="cover" data-section="כריכה" hidden><div class="cover-line"></div><p class="cover-kicker">ספר הדרכה אישי</p><h1>מהספסל בפארק<br>אל חידון התנ״ך</h1><p class="cover-sub">עשרת הדברים שעזרו לי ללמוד תנ״ך, לזכור<br>ולהמשיך ליהנות מן הדרך</p><div class="cover-line"></div><p class="cover-author">שמשון ג׳יקוב</p></article>
@@ -995,6 +995,117 @@
   var t=0;function later(){if(t)return;t=setTimeout(function(){t=0;scan()},400)}
   function start(){scan();try{new MutationObserver(later).observe(document.body,{childList:true,subtree:true})}catch(e){}}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+})();
+</script>
+<style id="um-css">
+.um-fab{position:fixed;z-index:80;background:#c62828;color:#fff;border:0;border-radius:20px;padding:7px 15px;font:inherit;font-size:15px;box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer}
+mark.umark{background:rgba(224,36,36,.13);border-bottom:2px solid #e02424;color:inherit;cursor:pointer;padding:0}
+mark.umark sup{color:#e02424;font-weight:700;font-size:.62em;margin-inline-start:2px;font-family:Arial,sans-serif}
+.um-panel{position:fixed;z-index:90;left:0;right:0;bottom:0;margin:0 auto;max-width:560px;background:#fffaf1;color:#2b2620;border:1px solid #d9c7a8;border-radius:14px 14px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.25);padding:14px 16px calc(14px + env(safe-area-inset-bottom));direction:rtl;max-height:72vh;overflow:auto;font-size:16px;line-height:1.5;text-align:right}
+.um-panel h3{margin:0 0 8px;font-size:17px}
+.um-panel blockquote{margin:0 0 8px;padding:6px 10px;border-right:3px solid #e02424;background:#fbeee6;font-size:15px;max-height:9em;overflow:auto}
+.um-panel textarea{width:100%;box-sizing:border-box;min-height:96px;border:1px solid #d9c7a8;border-radius:8px;padding:8px;font:inherit;background:#fff;color:#2b2620}
+.um-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.um-panel button{border:1px solid #c9b392;background:#fff;color:#2b2620;border-radius:8px;min-height:38px;padding:0 13px;font:inherit;font-size:15px;cursor:pointer}
+.um-panel button.pri{background:#e02424;border-color:#e02424;color:#fff}
+.um-it{border:1px solid #e4d5bb;border-radius:10px;padding:8px 10px;margin-bottom:6px;cursor:pointer;display:flex;gap:8px;align-items:flex-start}
+.um-it b{color:#e02424;white-space:nowrap}
+.um-it span{flex:1;min-width:0;overflow-wrap:anywhere}
+.um-it small{display:block;color:#7a6c5a}
+.um-muted{color:#7a6c5a;font-size:14px;margin:0 0 8px}
+#um-list{background:#e02424!important;color:#fff!important;border-color:#e02424!important}
+</style>
+<script id="um-js">
+(()=>{
+  const KEY='tanach-marks-v1';
+  const sheets=[...document.querySelectorAll('.sheet')];
+  let M=[]; try{M=JSON.parse(localStorage.getItem(KEY)||'[]')}catch{}
+  const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(M))}catch{}};
+  const listBtn=document.getElementById('um-list');
+  const cur=()=>sheets.findIndex(s=>!s.hidden);
+  const secOf=i=>(sheets[i]&&sheets[i].dataset.section)||'';
+  function count(){listBtn.textContent='סימונים ('+M.length+')';}
+
+  // ---- highlight saved marks in the text ----
+  function unwrapAll(){document.querySelectorAll('mark.umark').forEach(m=>{m.querySelectorAll('sup').forEach(s=>s.remove());m.replaceWith(...m.childNodes)});sheets.forEach(s=>s.normalize());}
+  function wrap(page,quote,n){
+    const roots=page.querySelectorAll('.body-text,.page-head,h2,.callout,aside,li,p');
+    const tries=[quote, quote.split('\n')[0], quote.slice(0,60)];
+    for(const q0 of tries){const q=q0.trim(); if(q.length<2)continue;
+      const w=document.createTreeWalker(page,NodeFilter.SHOW_TEXT);let t;
+      while((t=w.nextNode())){const k=t.textContent.indexOf(q);if(k<0)continue;
+        const a=t.splitText(k);a.splitText(q.length);
+        const m=document.createElement('mark');m.className='umark';m.dataset.n=n;a.replaceWith(m);m.appendChild(a);
+        const s=document.createElement('sup');s.textContent=n+1;m.appendChild(s);
+        m.addEventListener('click',e=>{e.stopPropagation();openMark(n)});return true;}
+    }
+    return false;
+  }
+  function paint(){unwrapAll();M.forEach((m,i)=>{const p=sheets[m.page];if(p)wrap(p,m.quote,i)});count();}
+
+  // ---- panel ----
+  let panel=null;
+  function close(){if(panel){panel.remove();panel=null}}
+  function mk(title){close();panel=document.createElement('div');panel.className='um-panel';const h=document.createElement('h3');h.textContent=title;panel.appendChild(h);document.body.appendChild(panel);return panel}
+  function btn(row,t,fn,cls){const b=document.createElement('button');b.type='button';b.textContent=t;if(cls)b.className=cls;b.onclick=fn;row.appendChild(b);return b}
+  function quoteEl(p,q){const bq=document.createElement('blockquote');bq.textContent=q;p.appendChild(bq)}
+  function newMark(page,quote){
+    const p=mk('הערה חדשה · עמוד '+(page+1));quoteEl(p,quote);
+    const t=document.createElement('textarea');t.placeholder='מה לשנות כאן?';p.appendChild(t);
+    const row=document.createElement('div');row.className='um-row';p.appendChild(row);
+    btn(row,'שמור',()=>{M.push({page,section:secOf(page),quote,note:t.value.trim(),t:new Date().toISOString()});save();close();paint();},'pri');
+    btn(row,'ביטול',close);
+    setTimeout(()=>t.focus(),30);
+  }
+  function openMark(i){
+    const m=M[i];const p=mk('סימון '+(i+1)+' · עמוד '+(m.page+1));quoteEl(p,m.quote);
+    const t=document.createElement('textarea');t.value=m.note||'';p.appendChild(t);
+    const row=document.createElement('div');row.className='um-row';p.appendChild(row);
+    btn(row,'שמור',()=>{m.note=t.value.trim();save();close();paint()},'pri');
+    const del=btn(row,'מחק',()=>{if(del.dataset.s!=='1'){del.dataset.s='1';del.textContent='בטוח? לחץ שוב';return}M.splice(i,1);save();close();paint()});
+    btn(row,'סגור',close);
+  }
+  function exportText(){
+    const s=M.map((m,i)=>[m,i]).sort((a,b)=>a[0].page-b[0].page);
+    return 'סימונים בספר התנ״ך ('+s.length+')\n'+s.map(([m])=>'• עמוד '+(m.page+1)+' ['+m.section+']: «'+m.quote.replace(/\s+/g,' ').slice(0,160)+'» — '+(m.note||'(בלי הערה)')).join('\n');
+  }
+  function openList(){
+    const p=mk('הסימונים שלי ('+M.length+')');
+    const info=document.createElement('p');info.className='um-muted';info.textContent='מסמנים טקסט בעמוד ולוחצים «הערה». הסימונים נשמרים בדפדפן הזה. כשמסיימים, שלחו אותם לעצמכם בווטסאפ.';p.appendChild(info);
+    if(!M.length){const e=document.createElement('p');e.className='um-muted';e.textContent='אין עדיין סימונים.';p.appendChild(e)}
+    M.map((m,i)=>[m,i]).sort((a,b)=>a[0].page-b[0].page).forEach(([m,i])=>{
+      const it=document.createElement('div');it.className='um-it';const b=document.createElement('b');b.textContent='עמוד '+(m.page+1);
+      const sp=document.createElement('span');sp.textContent=m.note||'(בלי הערה)';const sm=document.createElement('small');sm.textContent='«'+m.quote.replace(/\s+/g,' ').slice(0,70)+'»';sp.appendChild(sm);
+      it.append(b,sp);it.onclick=()=>{close();if(typeof show==='function')show(m.page);setTimeout(()=>openMark(i),50)};p.appendChild(it)});
+    const row=document.createElement('div');row.className='um-row';p.appendChild(row);
+    btn(row,'שלח בווטסאפ',()=>window.open('https://wa.me/?text='+encodeURIComponent(exportText()),'_blank'),'pri');
+    const cp=btn(row,'העתק',()=>{const x=exportText();(navigator.clipboard?navigator.clipboard.writeText(x):Promise.reject()).then(()=>cp.textContent='הועתק ✓').catch(()=>{const ta=document.createElement('textarea');ta.value=x;p.appendChild(ta);ta.select();cp.textContent='סמן והעתק'})});
+    const clr=btn(row,'מחק הכול',()=>{if(!M.length)return;if(clr.dataset.s!=='1'){clr.dataset.s='1';clr.textContent='בטוח? לחץ שוב';return}M=[];save();close();paint()});
+    btn(row,'סגור',close);
+  }
+  listBtn.hidden=false;listBtn.onclick=()=>panel?close():openList();
+
+  // ---- floating «הערה» button on text selection ----
+  const fab=document.createElement('button');fab.type='button';fab.className='um-fab';fab.textContent='✎ הערה';fab.hidden=true;document.body.appendChild(fab);
+  let pending=null;
+  function onSel(){
+    const s=window.getSelection();const q=s&&s.toString().trim();
+    if(!q||q.length<2||!s.rangeCount){fab.hidden=true;pending=null;return}
+    const node=s.anchorNode&&(s.anchorNode.nodeType===1?s.anchorNode:s.anchorNode.parentElement);
+    const page=node&&node.closest('.sheet');if(!page||node.closest('.um-panel')){fab.hidden=true;return}
+    const r=s.getRangeAt(0).getBoundingClientRect();
+    pending={page:sheets.indexOf(page),quote:q.slice(0,400)};
+    fab.hidden=false;
+    const top=r.top>56?r.top-46:r.bottom+10;
+    fab.style.top=Math.max(8,Math.min(innerHeight-50,top))+'px';
+    fab.style.left=Math.max(8,Math.min(innerWidth-110,r.left+r.width/2-45))+'px';
+  }
+  let tm=0;document.addEventListener('selectionchange',()=>{clearTimeout(tm);tm=setTimeout(onSel,180)});
+  addEventListener('scroll',()=>{if(!fab.hidden)onSel()},{passive:true});
+  fab.addEventListener('pointerdown',e=>e.preventDefault());
+  fab.onclick=()=>{if(!pending)return;const p=pending;fab.hidden=true;window.getSelection().removeAllRanges();newMark(p.page,p.quote)};
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+  paint();
 })();
 </script>
 </body>
