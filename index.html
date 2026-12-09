@@ -806,7 +806,7 @@
   document.getElementById('export').onclick=exportNotes;
   document.getElementById('export2').onclick=exportNotes;
   document.addEventListener('keydown',e=>{if(e.target.matches('textarea,select,input'))return;if(e.key==='ArrowLeft')show(index+1);if(e.key==='ArrowRight')show(index-1);});
-  const initial=Number((location.hash.match(/עמוד-(\d+)/)||[])[1]||1)-1;show(initial);
+  const initial=Number((decodeURIComponent(location.hash).match(/עמוד-(\d+)/)||[])[1]||1)-1;show(initial);
 
   const reviewChanges=[];
   const reviewHistory=document.getElementById('review-history');
